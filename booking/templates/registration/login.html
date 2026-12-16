@@ -1,0 +1,11 @@
+{% extends "booking/base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<h1 class="page-title mb-3">Вход</h1>
+<form method="post" class="card card-body booking-form">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn btn-primary" type="submit">Войти</button>
+</form>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Бронирование оборудования{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'vendor/tabler/tabler.min.css' %}">
+  <style>
+    input:not([type=hidden]), select { display:block; width:100%; padding:.5rem; border:1px solid #b1bdcb; border-radius:.35rem; background:#fff; }
+    label { display:block; font-weight:600; margin-bottom:.25rem; }
+    .errorlist { color:#a51a25; margin-bottom:.5rem; }
+    .booking-form { max-width:42rem; }
+  </style>
+</head>
+<body>
+<header class="navbar navbar-expand-md">
+  <div class="container-xl d-flex flex-wrap gap-3 justify-content-between">
+    <a class="navbar-brand" href="{% url 'booking:list' %}">Бронирование оборудования</a>
+    {% if user.is_authenticated %}
+    <nav class="d-flex flex-wrap gap-3 align-items-center" aria-label="Основная навигация">
+      <a href="{% url 'booking:list' %}">Мои бронирования</a>
+      <a href="{% url 'booking:catalog' %}">Каталог</a>
+      {% if user.is_staff %}<a href="{% url 'admin:index' %}">Администрирование</a>{% endif %}
+      <span>{{ user.username }}</span>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Выйти</button></form>
+    </nav>
+    {% endif %}
+  </div>
+</header>
+<main class="container-xl py-4">
+  {% for message in messages %}<div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-success{% endif %}" role="status">{{ message }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

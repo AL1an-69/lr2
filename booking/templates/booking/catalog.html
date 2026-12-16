@@ -1,0 +1,17 @@
+{% extends "booking/base.html" %}
+{% block title %}Каталог оборудования{% endblock %}
+{% block content %}
+<h1 class="page-title mb-3">Каталог оборудования</h1>
+<p>Доступность на текущий момент. Выбранный интервал проверяется при сохранении брони.</p>
+<div class="row row-cards">
+  {% for item in equipment %}
+  <div class="col-sm-6 col-lg-4"><div class="card h-100"><div class="card-body">
+    <h2 class="card-title">{{ item.name }}</h2>
+    <p>Инвентарный номер {{ item.inventory_number }}</p>
+    {% if not item.is_active %}<span class="badge bg-secondary-lt">Недоступно</span>
+    {% elif item.occupied %}<span class="badge bg-yellow-lt">Сейчас занято</span>
+    {% else %}<span class="badge bg-green-lt">Сейчас свободно</span>{% endif %}
+  </div></div></div>
+  {% empty %}<p>В каталоге пока нет оборудования.</p>{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "booking/base.html" %}
+{% block content %}
+<h1 class="page-title mb-3">{% if editing %}Редактирование бронирования{% else %}Новое бронирование{% endif %}</h1>
+<form method="post" class="card card-body booking-form" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <p class="text-secondary">Время указано по Москве.</p>
+  {% for field in form %}
+    <div class="mb-3">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+  {% endfor %}
+  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">Сохранить</button><a class="btn" href="{% url 'booking:list' %}">К списку</a></div>
+</form>
+{% endblock %}
