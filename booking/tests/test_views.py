@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from .models import Equipment, Reservation
+from booking.models import Equipment, Reservation
 
 
 class BookingTests(TestCase):
@@ -126,3 +126,73 @@ class BookingTests(TestCase):
         response = self.client.post(reverse('admin:booking_reservation_add'), form)
         self.assertContains(response, 'Выбранное оборудование уже забронировано')
         self.assertEqual(Reservation.objects.count(), 1)
+
+    def test_owner_can_open_edit_form_with_saved_purpose(self):
+        self.create()
+        item = Reservation.objects.get()
+        response = self.client.get(self.action('edit', item))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['form'].initial['purpose'], item.purpose)
+
+    def test_repeated_cancellation_is_idempotent(self):
+        self.create()
+        item = Reservation.objects.get()
+        url = self.action('cancel', item)
+        self.assertEqual(self.client.post(url).status_code, 302)
+        item.refresh_from_db()
+        first_timestamp = item.cancelled_at
+        self.assertIsNotNone(first_timestamp)
+        self.assertEqual(self.client.post(url).status_code, 302)
+        item.refresh_from_db()
+        self.assertEqual(item.cancelled_at, first_timestamp)
+        self.assertFalse(item.confirmed)
+        self.assertEqual(Reservation.objects.count(), 1)
+
+    def test_foreign_cancel_preserves_original_record_and_interval(self):
+        self.create()
+        item = Reservation.objects.get()
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(self.action('cancel', item)).status_code, 404)
+        item.refresh_from_db()
+        self.assertIsNone(item.cancelled_at)
+        self.assertTrue(item.confirmed)
+        self.assertContains(self.create(), 'уже забронировано')
+        self.assertEqual(Reservation.objects.count(), 1)
+
+    def test_date_filter_excludes_other_days_and_owners(self):
+        self.create(purpose='Мой сегодня')
+        self.create(start='2026-12-21T10:00', end='2026-12-21T11:00', purpose='Мой завтра')
+        self.client.force_login(self.other)
+        self.create(equipment=self.camera, purpose='Чужой сегодня')
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse('booking:list'), {'date': '2026-12-20'})
+        self.assertContains(response, 'Мой сегодня')
+        self.assertNotContains(response, 'Мой завтра')
+        self.assertNotContains(response, 'Чужой сегодня')
+        self.assertEqual(len(response.context['items']), 1)
+
+    def test_equipment_filter_counts_only_matching_owned_rows(self):
+        self.create(purpose='Мой проектор')
+        self.create(equipment=self.camera, purpose='Моя камера')
+        self.client.force_login(self.other)
+        self.create(start='2026-12-21T10:00', end='2026-12-21T11:00', purpose='Чужой проектор')
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse('booking:list'), {'equipment': self.projector.pk})
+        self.assertEqual(
+            [record.purpose for record in response.context['items']],
+            ['Мой проектор'],
+        )
+        self.assertEqual(Reservation.objects.count(), 3)
+
+    def test_invalid_interval_preserves_input_and_database(self):
+        response = self.create(start='2026-12-20T12:00', end='2026-12-20T11:00', purpose='Попытка')
+        self.assertContains(response, 'Окончание должно быть позже начала.')
+        self.assertEqual(response.context['form']['purpose'].value(), 'Попытка')
+        self.assertFalse(Reservation.objects.exists())
+
+    def test_conflict_returns_form_error_and_does_not_insert(self):
+        self.create(purpose='Сохранено')
+        response = self.create(start='2026-12-20T10:30', end='2026-12-20T11:30', purpose='Конфликт')
+        self.assertContains(response, 'Выбранное оборудование уже забронировано')
+        self.assertTrue(response.context['form'].non_field_errors())
+        self.assertEqual(list(Reservation.objects.values_list('purpose', flat=True)), ['Сохранено'])

@@ -122,7 +122,7 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-INSTALLED_APPS += ['booking']
+INSTALLED_APPS += ['booking', 'rest_framework']
 LANGUAGE_CODE = 'ru'
 TIME_ZONE = 'Europe/Moscow'
 LOGIN_REDIRECT_URL = 'booking:list'
